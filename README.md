@@ -85,3 +85,7 @@ Premi il tasto **Launchpad** in alto nella finestra: la patch usa la seconda por
 ## Sviluppo
 
 La patch e i `md_*.js` sono generati: si modificano i file in `other/`, poi `node other/genera_patch.js` e `node other/test/scripts_test.js`. Se cambia la mappa del Launchpad, rilancia anche `node other/genera_schema_launchpad.js`. Dettagli in [MorphDrum_PROGETTO.md](MorphDrum_PROGETTO.md).
+
+## Licenza
+
+[GNU GPL v3](LICENSE), Copyright 2026 cexmax72. Puoi usare, modificare e ridistribuire MorphDrum; le versioni modificate che distribuisci devono restare sotto la stessa licenza e con il codice sorgente. La musica che ci fai è tua, senza vincoli.
