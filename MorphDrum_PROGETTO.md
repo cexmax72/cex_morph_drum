@@ -1,0 +1,23 @@
+# MorphDrum per Max: scheda
+
+**Stato (30/12/2026): v1 completa, provata in Max 9.2.2. Provata dall'utente con esito positivo.** UI "Relief", scelta fra tre (`other/mockup`). Senza Roto-Control.
+
+## Com'è fatta
+- `other/genera_patch.js` scrive `MorphDrum.maxpat` e i `md_*.js` da `other/templates/`: si modifica lì. Usa `other/patcher.js`.
+- I tre `.genexpr` sono **identici** a quelli di `cex_instr_MorphDrum` (cex_m4l_device). Se cambiano là, vanno copiati qui.
+- `md_engine.js` tiene lo stato, `md_view.js` disegna (un `v8ui` per zona, così si ridisegna solo ciò che cambia), `md_launchpad.js` parla con la porta MIDIIN2/MIDIOUT2.
+- `templates/model.js` ripete in JavaScript le scelte di `sequencer.genexpr`: vanno cambiati insieme.
+- I buffer hanno nomi fissi (`cex_md_*`): una sola copia della patch aperta alla volta.
+
+## Prove
+- `node other/test/scripts_test.js`: 24 controlli su 24.
+- In Max, con clic veri: Play, barra spaziatrice, passi, mute, Morph, Burst, corsie, manopole, snapshot, BPM, Open, Save. Nessun errore in console.
+- Registrazione: nessun valore anomalo, picco 0,76; mute generale = silenzio; Width 0 = mono esatto.
+- Riapertura: pattern, suoni e controlli tornano com'erano.
+- CPU dell'intero Max (finestra compresa): circa 50% di un core mentre suona, 35% da fermo con l'audio acceso.
+- Prova dell'utente (30/12/2026): funziona tutto.
+
+## Trappole
+- `opendialog JSON` mostra solo le patch di Max: si usa `opendialog` senza tipo.
+- I valori dei passi si salvano a 7 bit: riaprendo un file possono cambiare di 0,008 al massimo.
+- Max ignora i clic inviati in sottofondo con PostMessage: servono quelli veri.

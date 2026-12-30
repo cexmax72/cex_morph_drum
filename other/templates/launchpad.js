@@ -1,0 +1,142 @@
+// md_launchpad.js - MorphDrum for Max: Launchpad Mini MK3 in Programmer mode, straight through MIDI (object [v8]).
+// Its second USB port is used (MIDIIN2 / MIDIOUT2 on Windows). Top row: 1 Play | 3 BPM - | 4 BPM +
+// Layout A, from the top: rows 1-6 steps of the voice (48 per page) | 7 voices (or mutes, or bursts) | 8 Morph in 8 places
+//   right: 1 layout | 2 A / B / Live | 3 page | 4 row 7 mutes | 5 row 7 bursts | 6 new seed | 7 Run / Hold | 8 Clear
+// Layout B: rows 1-2 Morph in 16 places | 3 Mutate | 4 Slack | 5 mutes | 6 bursts (hold) | 7-8 snapshots
+//   right: 1 layout | 2 Hold | 3 Back | 4 Bars | 5 Accel | 6 new seed | 7 Run | 8 Save
+// Inlets: 0 messages of the engine | 1 bytes from [midiin]. Outlets: 0 engine | 1 bytes to [midiout]
+
+autowatch = 0;
+inlets = 2;
+outlets = 2;
+
+// <MODEL>
+// </MODEL>
+
+const OFF = 0, DIM = 1, WHITE = 3, RED = 5, DRED = 7, AMBER = 9, DAMBER = 11, GREEN = 21, BLUE = 45, DBLUE = 47, SRC = [49, 21, 57];
+const HDR = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D];
+let tempo = 120, playing = 0, status = 0, data = [];
+let ready = 0, enabled = 0, page = 0, sel = 0, layoutNow = 0, row = 0, arm = 0, cur = -1, D = null, stale = true;
+let mute = new Array(NT).fill(0), burst = new Array(NT).fill(0), snaps = new Array(16).fill(0);
+const C = { Morph: 0, Mutate: 0, Slack: 0, Bars: 4, Steps: 48, Seed: 1, Edit: 2, Motion: 0, Accel: 1 };
+let on = 0, bd = null, bs = null, leds = {};
+
+function bufs(a, b, c) { bd = new Buffer(a); bs = new Buffer(c); }
+function init() { ready = 1; update(); }
+function enable(v) { enabled = v ? 1 : 0; update(); }
+function control(n, v) { outlet(0, "control", n, v); }
+function anything() {
+	if (inlet) return;
+	const a = arrayfromargs(arguments), v = a[0];
+	switch (messagename) {
+		case "sel": sel = v; break;
+		case "tempo": tempo = v; break;
+		case "playing": playing = v; break;
+		case "dirty": case "rebind": stale = true; break;
+		case "ctl": if (v === "Launchpad") enable(a[1]); else if (v in C) C[v] = a[1]; break;
+		case "mutes": mute = a; break;
+		case "burst": burst[v] = a[1]; break;
+		case "arm": arm = v; break;
+		case "snaps": cur = v; snaps = a.slice(1); break;
+	}
+}
+function letgo() { for (let t = 0; t < NT; t++) if (burst[t]) outlet(0, "hold", t, 0); }
+function update() {
+	if (!ready || !!enabled === !!on) return;
+	if (enabled) { on = 1; leds = {}; outlet(1, HDR.concat([0x0E, 1, 0xF7])); draw(); timer.repeat(); } else release();
+}
+function release() {                                   // lights off, back to its own mode
+	timer.cancel();
+	if (!on) return;
+	letgo();
+	const b = HDR.concat([3]);
+	for (let y = 1; y <= 9; y++) for (let x = 1; x <= 9; x++) b.push(0, y * 10 + x, 0);
+	outlet(1, b.concat([0xF7])); outlet(1, HDR.concat([0x0E, 0, 0xF7]));
+	on = 0; status = 0;
+}
+function notifydeleted() { timer.cancel(); }
+const timer = new Task(() => draw());
+timer.interval = 50;
+
+function msg_int(b) {
+	if (inlet !== 1 || !on || b >= 0xF8) return;
+	if (b >= 0x80) { status = b; data = []; return; }
+	if (!status || status === 0xF0) return;
+	data.push(b);
+	if (data.length < 2) return;
+	const [n, v] = data, y = 8 - Math.floor(n / 10), x = n % 10 - 1, k = status & 0xF0;
+	data = [];
+	if ((k === 0x90 || k === 0x80) && x >= 0 && x < 8 && y >= 0 && y < 8) press(x, y, k === 0x90 && v > 0);
+	else if (k === 0xB0 && v > 0) {
+		if (x === 8 && y >= 0) side(y);
+		else if (n === 91) outlet(0, "play"); else if (n === 93 || n === 94) outlet(0, "bpm", tempo + (n === 94 ? 1 : -1));
+	}
+}
+function press(x, y, on) {
+	if (y === (layoutNow ? 5 : 6) && (layoutNow || row === 2)) { outlet(0, "hold", x, on ? 1 : 0); return; }
+	if (!on) return;
+	if (!layoutNow) {
+		if (y < 6) { const i = page * 48 + y * 8 + x; if (i < C.Steps) outlet(0, "toggle", sel, i); }
+		else if (y === 6) outlet(0, row === 1 ? "setmute" : "select", x);
+		else control("Morph", Math.round(x / 7 * 1000) / 10);
+	} else if (y < 2) control("Morph", Math.round((y * 8 + x) / 15 * 1000) / 10);
+	else if (y === 2) control("Mutate", Math.round(x / 7 * 1000) / 10);
+	else if (y === 3) control("Slack", Math.round(x / 7 * 1000) / 10);
+	else if (y === 4) outlet(0, "setmute", x);
+	else if (y > 5) outlet(0, "snap", (y - 6) * 8 + x);
+}
+function side(i) {
+	if (i === 0) { letgo(); layoutNow = layoutNow ? 0 : 1; }
+	else if (i === 5) outlet(0, "newseed");
+	else if (!layoutNow) {
+		if (i === 1) control("Edit", (C.Edit + 1) % 3);
+		else if (i === 2) page = !page && C.Steps > 48 ? 1 : 0;
+		else if (i === 3 || i === 4) { letgo(); row = row === i - 2 ? 0 : i - 2; }
+		else if (i === 6) control("Motion", C.Motion ? 0 : 1);
+		else outlet(0, "clearvoice");
+	} else if (i === 1) control("Motion", 0);
+	else if (i === 2) control("Motion", 2);
+	else if (i === 3) control("Bars", (C.Bars + 1) % 7);
+	else if (i === 4) control("Accel", C.Accel ? 0 : 1);
+	else if (i === 6) control("Motion", 1);
+	else outlet(0, "arming", arm ? 0 : 1);
+}
+function colours() {                                   // [64 pads, 8 buttons on the right]
+	const st = [].concat(bs.peek(1, 0, 8)), run = st[3] > 0.5, m = run ? st[2] : C.Morph / 100, p = [], s = [];
+	if (stale || !D) { D = Float32Array.from([].concat(bd.peek(1, 0, 2 * HALF))); stale = false; }
+	if (page && C.Steps <= 48) page = 0;
+	const way = (i, n) => (i === Math.round(m * (n - 1)) ? WHITE : i < m * (n - 1) ? GREEN : i === n - 1 ? DIM : OFF);
+	const bar = (x, v, c) => (x <= v / 100 * 7 + 0.01 && (x || v > 0) ? c : x ? OFF : DIM);
+	for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+		let c = OFF;
+		if (!layoutNow) {
+			if (y < 6) {
+				const i = page * 48 + y * 8 + x;
+				if (i < C.Steps) {
+					if (run && i === st[0]) c = WHITE;
+					else if (C.Edit < 2) c = D[C.Edit * HALF + (sel * NS + i) * NF] > 0.5 ? SRC[C.Edit] : i >> 2 & 1 ? OFF : DIM;
+					else { const q = stepAt(D, sel, i, run ? st[1] : 0, { mu: run ? st[6] : m, mut: C.Mutate / 100, seed: C.Seed }); c = q ? SRC[q.src] : i >> 2 & 1 ? OFF : DIM; }
+				}
+			} else if (y === 6) c = row === 1 ? (mute[x] ? DRED : GREEN) : row === 2 ? (burst[x] ? WHITE : RED) : x === sel ? AMBER : DAMBER;
+			else c = way(x, 8);
+		} else if (y < 2) c = way(y * 8 + x, 16);
+		else if (y === 2) c = bar(x, C.Mutate, 57);
+		else if (y === 3) c = bar(x, C.Slack, 37);
+		else if (y === 4) c = mute[x] ? DRED : GREEN;
+		else if (y === 5) c = burst[x] ? WHITE : AMBER;
+		else { const i = (y - 6) * 8 + x; c = i === cur ? WHITE : snaps[i] ? BLUE : arm ? DAMBER : DIM; }
+		p.push(c);
+	}
+	if (!layoutNow) s.push(BLUE, [49, 21, WHITE][C.Edit], C.Steps > 48 ? (page ? AMBER : BLUE) : OFF, row === 1 ? AMBER : BLUE, row === 2 ? AMBER : BLUE, 57, C.Motion ? GREEN : DIM, DRED);
+	else s.push(AMBER, C.Motion === 0 ? WHITE : DIM, C.Motion === 2 ? 49 : DIM, DBLUE, C.Accel ? AMBER : DIM, 57, C.Motion === 1 ? GREEN : DIM, arm ? RED : DIM);
+	return [p, s];
+}
+function draw() {                                      // only the lights that change are sent
+	if (!on || !bd || !bs) return;
+	const [p, s] = colours(), b = HDR.concat([3]), n = b.length;
+	const led = (k, c) => { if (leds[k] !== c) { leds[k] = c; b.push(0, k, c); } };
+	p.forEach((c, i) => led((8 - (i >> 3)) * 10 + i % 8 + 1, c));
+	s.forEach((c, i) => led((8 - i) * 10 + 9, c));
+	led(91, playing ? GREEN : DIM); led(93, DIM); led(94, DIM);
+	if (b.length > n) outlet(1, b.concat([0xF7]));
+}
