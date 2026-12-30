@@ -6,6 +6,7 @@
 - `other/genera_patch.js` scrive `MorphDrum.maxpat` e i `md_*.js` da `other/templates/`: si modifica lì. Usa `other/patcher.js`.
 - I tre `.genexpr` sono **identici** a quelli di `cex_instr_MorphDrum` (cex_m4l_device). Se cambiano là, vanno copiati qui.
 - `md_engine.js` tiene lo stato, `md_view.js` disegna (un `v8ui` per zona, così si ridisegna solo ciò che cambia), `md_launchpad.js` parla con la porta MIDIIN2/MIDIOUT2.
+- La mappa del Launchpad è nel README. `other/genera_schema_launchpad.js` disegna `docs/img/launchpad.svg` prendendo le luci da `md_launchpad.js`; le etichette invece sono scritte lì a mano.
 - `templates/model.js` ripete in JavaScript le scelte di `sequencer.genexpr`: vanno cambiati insieme.
 - I buffer hanno nomi fissi (`cex_md_*`): una sola copia della patch aperta alla volta.
 

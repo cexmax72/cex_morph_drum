@@ -31,8 +31,57 @@ Otto voci senza campioni e due pattern, **A** e **B**, fino a 64 passi. Arancion
 
 La patch si riapre come l'hai lasciata: lo stato è in `MorphDrum_last.json`, accanto alla patch.
 
-**Launchpad Mini MK3** (tasto Launchpad): la mappa dei due layout è all'inizio di `md_launchpad.js`.
+## Launchpad Mini MK3
+
+Premi il tasto **Launchpad** in alto nella finestra: la patch usa la seconda porta USB del controller (MIDIIN2 / MIDIOUT2). Il primo tasto a destra passa da un layout all'altro. Spegnendo il tasto Launchpad il controller torna al suo modo normale.
+
+![Mappa del Launchpad: layout A e B](docs/img/launchpad.svg)
+
+**Tasti in alto, uguali nei due layout:** 1 **Play** · 3 **BPM -** · 4 **BPM +**. Gli altri non fanno niente.
+
+### Layout A: passi
+
+| Riga | Funzione |
+|---|---|
+| 1–6 | passi della voce scelta, 48 per pagina: premi per accendere o spegnere. In Live si guardano soltanto |
+| 7 | sceglie la voce. Con i tasti 4 e 5 a destra diventa la riga dei mute o dei Burst |
+| 8 | **Morph** da A a B, in 8 posizioni |
+
+| Tasto a destra | Funzione |
+|---|---|
+| 1 | passa al layout B |
+| 2 | **A / B / Live**: quale pattern vedi e scrivi (viola = A, verde = B, bianco = Live) |
+| 3 | altra pagina, solo se i passi sono più di 48 |
+| 4 | la riga 7 mette in **mute** le voci; premuto di nuovo, torna a sceglierle |
+| 5 | la riga 7 suona i **Burst**, finché tieni premuto; premuto di nuovo, torna a scegliere le voci |
+| 6 | **Seed** nuovo |
+| 7 | **Run** / **Hold** |
+| 8 | **Clear**: svuota la voce scelta nel pattern A o B. In Live non fa niente |
+
+### Layout B: esecuzione
+
+| Riga | Funzione |
+|---|---|
+| 1–2 | **Morph** da A a B, in 16 posizioni |
+| 3 | **Mutate**, da 0 a 100% |
+| 4 | **Slack**, da 0 a 100% |
+| 5 | **mute** delle otto voci (rosso scuro = in mute) |
+| 6 | **Burst** delle otto voci, finché tieni premuto |
+| 7–8 | **snapshot** 1–16: richiama, oppure salva se Store è acceso |
+
+| Tasto a destra | Funzione |
+|---|---|
+| 1 | passa al layout A |
+| 2 | **Hold**: ferma Morph |
+| 3 | **Back**: Morph torna verso A |
+| 4 | **Bars**: valore successivo fra 1, 2, 4, 8, 16, 32 e 64 |
+| 5 | **Accel** dei Burst |
+| 6 | **Seed** nuovo |
+| 7 | **Run**: Morph va verso B |
+| 8 | **Store**: il prossimo snapshot premuto viene salvato |
+
+**Colori:** bianco = posizione attuale (passo che suona, Morph, snapshot in uso, Burst premuto). Nei passi viola = A, verde = B, rosa = cambiato da Mutate: sono diversi dall'arancione e azzurro della finestra.
 
 ## Sviluppo
 
-La patch e i `md_*.js` sono generati: si modificano i file in `other/`, poi `node other/genera_patch.js` e `node other/test/scripts_test.js`. Dettagli in [MorphDrum_PROGETTO.md](MorphDrum_PROGETTO.md).
+La patch e i `md_*.js` sono generati: si modificano i file in `other/`, poi `node other/genera_patch.js` e `node other/test/scripts_test.js`. Se cambia la mappa del Launchpad, rilancia anche `node other/genera_schema_launchpad.js`. Dettagli in [MorphDrum_PROGETTO.md](MorphDrum_PROGETTO.md).
