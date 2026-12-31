@@ -18,7 +18,7 @@ const HDR = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D];
 let tempo = 120, playing = 0, status = 0, data = [];
 let ready = 0, enabled = 0, page = 0, sel = 0, layoutNow = 0, row = 0, arm = 0, cur = -1, D = null, stale = true;
 let mute = new Array(NT).fill(0), burst = new Array(NT).fill(0), snaps = new Array(16).fill(0);
-const C = { Morph: 0, Mutate: 0, Slack: 0, Bars: 4, Steps: 48, Seed: 1, Edit: 2, Motion: 0, Accel: 1 };
+const C = { Morph: 0, Mutate: 0, Slack: 0, Bars: 4, Steps: 48, Seed: 1, Edit: 2, Motion: 0, Accel: 1, Groups: 0 };
 let on = 0, bd = null, bs = null, leds = {};
 
 function bufs(a, b, c) { bd = new Buffer(a); bs = new Buffer(c); }
@@ -115,7 +115,7 @@ function colours() {                                   // [64 pads, 8 buttons on
 				if (i < C.Steps) {
 					if (run && i === st[0]) c = WHITE;
 					else if (C.Edit < 2) c = D[C.Edit * HALF + (sel * NS + i) * NF] > 0.5 ? SRC[C.Edit] : i >> 2 & 1 ? OFF : DIM;
-					else { const q = stepAt(D, sel, i, run ? st[1] : 0, { mu: run ? st[6] : m, mut: C.Mutate / 100, seed: C.Seed }); c = q ? SRC[q.src] : i >> 2 & 1 ? OFF : DIM; }
+					else { const q = stepAt(D, sel, i, run ? st[1] : 0, { mu: run ? st[6] : m, mut: C.Mutate / 100, seed: C.Seed, len: C.Steps, grp: C.Groups }); c = q ? SRC[q.src] : i >> 2 & 1 ? OFF : DIM; }
 				}
 			} else if (y === 6) c = row === 1 ? (mute[x] ? DRED : GREEN) : row === 2 ? (burst[x] ? WHITE : RED) : x === sel ? AMBER : DAMBER;
 			else c = way(x, 8);

@@ -17,7 +17,17 @@ const NT = 8, NS = 64, NF = 16, HALF = NT * NS * NF;
 const NAMES = ["Kick", "Snare", "Tom", "Metal", "Noise", "Click", "Zap", "Bass"];
 const MEV = 8;                                         // cycles before a step draws its mutation again
 function hsh(a, b, c, d) { const x = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719 + d * 4.581) * 43758.5453; return x - Math.floor(x); }
-// D = the two patterns as in the buffer; q = { mu, mut, seed }; null = silent step
+// additive meter: groups of steps, from step 1 of the song (the same numbers as in sequencer.genexpr)
+const GROUPS = [[], [3, 2, 2], [2, 2, 3], [3, 2], [2, 3], [3, 3, 2], [3, 2, 3], [4, 3], [4, 4, 3], [3, 3, 3, 2]];
+function accent(k, g) {
+	const l = GROUPS[g] || [], sum = l.reduce((a, b) => a + b, 0);
+	if (!sum) return 1;
+	let p = ((k % sum) + sum) % sum;
+	if (!p) return 1.25;
+	for (const n of l) { if (!p) return 1.05; p -= n; if (p < 0) break; }
+	return 0.55;
+}
+// D = the two patterns as in the buffer; q = { mu, mut, seed, len: steps of the cycle, grp: index in GROUPS }; null = silent step
 // src: 0 from A, 1 from B, 2 mutated | v: vel prob ratchet pitch decay fm noise cutoff gate
 function stepAt(D, t, i, cyc, q) {
 	const a = (t * NS + i) * NF, b = a + HALF, oa = D[a] > 0.5, ob = D[b] > 0.5;
@@ -34,6 +44,7 @@ function stepAt(D, t, i, cyc, q) {
 		}
 	} else if (hm < q.mut * 0.12) { on = true; src = 2; vel = 0.35 + 0.35 * hk; prob = 1; rat = 1; bend = true; w = 0; }
 	if (!on) return null;
+	if (q.grp) vel *= accent(cyc * q.len + i, q.grp);
 	const v = [vel, prob, Math.max(1, Math.min(8, rat))];
 	for (let j = 0; j < 6; j++) v.push(mix(4 + j) + (bend ? (hsh(t + 1, i, 7 + j + 16 * ep, q.seed) * 2 - 1) * (j ? 0.25 + 0.35 * q.mut : 3 + 9 * q.mut) : 0));
 	return { src: src, v: v };
@@ -61,7 +72,7 @@ const SNDT = [
 const SND = SNDT.map(q => q[0]), SNDG = SNDT.map(q => q[5]), SNDK = SNDT.map(q => q[6]), SND0 = NAMES.map((n, t) => SNDT.map(q => q[7][t]));
 // controls of the whole device: name -> min, max, first value
 const CTL = { Morph: [0, 100, 0], Mutate: [0, 100, 15], Slack: [0, 100, 0], Gate: [0, 100, 100], Room: [0, 100, 30], Width: [0, 100, 30], Bars: [0, 6, 4], Steps: [1, 64, 48],
-	Rate: [0, 4, 2], Seed: [1, 999, 217], Motion: [0, 2, 0], Ping: [0, 1, 0], When: [0, 1, 0], Burst: [0, 4, 0], Accel: [0, 1, 1], Edit: [0, 2, 2], Level: [-60, 6, -5], Launchpad: [0, 1, 0] };
+	Rate: [0, 4, 2], Seed: [1, 999, 217], Motion: [0, 2, 0], Ping: [0, 1, 0], When: [0, 1, 0], Burst: [0, 4, 0], Accel: [0, 1, 1], Edit: [0, 2, 2], Level: [-60, 6, -5], Launchpad: [0, 1, 0], Groups: [0, 9, 0] };   // Groups: index in GROUPS of the model
 const BARS = [1, 2, 4, 8, 16, 32, 64];
 // </SOUNDS>
 
@@ -73,8 +84,8 @@ const LANES = ["Vel", "Pitch", "Decay", "FM", "Noise", "Cut", "Gate", "Rat", "Pr
 const RANGE = [[0, 1], [-24, 24], [-1, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 1], [1, 8], [0, 1]];
 const RATES = ["1/8", "1/8T", "1/16", "1/16T", "1/32"], SPEEDS = ["1/16-1/64", "1/8-1/32", "1/16-1/32", "1/16T-1/64T", "1/64-1/16"], EVO = ["Bars", "Mutate", "Slack", "Gate", "Room", "Width"];
 // which controls each part shows
-const SHOWS = { top: ["Steps", "Rate", "Seed", "Level", "Launchpad"], hero: ["Edit", "Morph", "Mutate", "Steps", "Seed", "Motion"], morph: ["Morph", "Motion"], lane: ["Edit", "Morph", "Mutate", "Steps", "Seed"],
-	side: ["Bars", "Mutate", "Slack", "Gate", "Room", "Width", "Motion", "Ping", "When", "Burst", "Accel"], voice: [] };
+const SHOWS = { top: ["Steps", "Rate", "Seed", "Level", "Launchpad"], hero: ["Edit", "Morph", "Mutate", "Steps", "Seed", "Motion", "Groups"], morph: ["Morph", "Motion"], lane: ["Edit", "Morph", "Mutate", "Steps", "Seed", "Groups"],
+	side: ["Bars", "Mutate", "Slack", "Gate", "Room", "Width", "Motion", "Ping", "When", "Burst", "Accel", "Groups"], voice: [] };
 
 let part = "", ox = 0, oy = 0, bd = null, bs = null, D = null, st = new Array(16).fill(0), sel = 0, lane = 0, last = "", note = "", hover = null, act = null;
 let mute = new Array(NT).fill(0), burst = new Array(NT).fill(0), snaps = new Array(16).fill(0), cur = -1, arm = 0, S = SND0[0].slice();
@@ -189,7 +200,7 @@ function step(t, i, q) {                               // what is shown: the edi
 	const b = C.Edit * HALF + (t * NS + i) * NF;
 	return D[b] > 0.5 ? { src: C.Edit, v: [D[b + 1], D[b + 2], D[b + 3], D[b + 4], D[b + 5], D[b + 6], D[b + 7], D[b + 8], D[b + 9]] } : null;
 }
-function place() { return { mu: morphNow(), mut: C.Mutate / 100, seed: C.Seed }; }
+function place() { return { mu: morphNow(), mut: C.Mutate / 100, seed: C.Seed, len: C.Steps, grp: C.Groups }; }
 
 function paint() {
 	if (!part) return;
@@ -309,6 +320,7 @@ const PARTS = {
 		const X = 988;
 		text("Evolution", X, 74, 15, CB, 0, true);
 		button(X + 206, 58, 68, 22, C.When ? "Cycle" : "Smooth", C.When, () => send("control", "When", C.When ? 0 : 1), CB);
+		button(X + 104, 58, 98, 22, C.Groups ? GROUPS[C.Groups].join("+") : "Meter off", C.Groups > 0, () => send("control", "Groups", (C.Groups + 1) % GROUPS.length));   // additive meter
 		EVO.forEach((s, i) => knob(X + 44 + (i % 3) * 92, 124 + (i / 3 | 0) * 88, 20, [s, CTL[s][0], CTL[s][1], 1, s === "Bars" ? "bars" : "%"], C[s], CTL[s][2], s === "Mutate" ? CM : CB, v => send("control", s, v)));
 		["Hold", "Run", "Back"].forEach((s, i) => button(X + i * 69.5, 258, 65.5, 30, s, C.Motion === i, () => send("control", "Motion", i)));
 		button(X + 208.5, 258, 65.5, 30, "A <> B", C.Ping, () => send("control", "Ping", C.Ping ? 0 : 1), CB);

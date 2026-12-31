@@ -87,6 +87,7 @@ function apply(name) {
 		case "Steps": outlet(2, "len", v); break;
 		case "Rate": outlet(2, "spb", SPB[v]); break;
 		case "Seed": outlet(2, "seed", v); break;
+		case "Groups": ["ga", "gb", "gc", "gd"].forEach((n, i) => outlet(2, n, GROUPS[v][i] || 0)); break;
 		case "Motion": outlet(2, "run", v === 1 ? 1 : v === 2 ? -1 : 0); break;
 		case "Ping": outlet(2, "ping", v); break;
 		case "When": outlet(2, "mmd", v); break;
@@ -296,7 +297,7 @@ function showPort() { outlet(0, "midion", port ? 1 : 0); if (port) outlet(0, "po
 
 // ---------- what plays now to a MIDI file ----------
 function clipData() {                                  // from the first cycle, with Morph where it is; the clip lasts whole bars
-	const spb = SPB[C.Rate], cyc = C.Steps / spb, q = { mu: C.Morph / 100, mut: C.Mutate / 100, seed: C.Seed }, notes = [];
+	const spb = SPB[C.Rate], cyc = C.Steps / spb, q = { mu: C.Morph / 100, mut: C.Mutate / 100, seed: C.Seed, len: C.Steps, grp: C.Groups }, notes = [];
 	let n = 1;
 	while (n < 16 && Math.abs(n * barLen / cyc - Math.round(n * barLen / cyc)) > 1e-6) n++;
 	const len = n * barLen;

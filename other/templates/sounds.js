@@ -16,5 +16,5 @@ const SNDT = [
 const SND = SNDT.map(q => q[0]), SNDG = SNDT.map(q => q[5]), SNDK = SNDT.map(q => q[6]), SND0 = NAMES.map((n, t) => SNDT.map(q => q[7][t]));
 // controls of the whole device: name -> min, max, first value
 const CTL = { Morph: [0, 100, 0], Mutate: [0, 100, 15], Slack: [0, 100, 0], Gate: [0, 100, 100], Room: [0, 100, 30], Width: [0, 100, 30], Bars: [0, 6, 4], Steps: [1, 64, 48],
-	Rate: [0, 4, 2], Seed: [1, 999, 217], Motion: [0, 2, 0], Ping: [0, 1, 0], When: [0, 1, 0], Burst: [0, 4, 0], Accel: [0, 1, 1], Edit: [0, 2, 2], Level: [-60, 6, -5], Launchpad: [0, 1, 0] };
+	Rate: [0, 4, 2], Seed: [1, 999, 217], Motion: [0, 2, 0], Ping: [0, 1, 0], When: [0, 1, 0], Burst: [0, 4, 0], Accel: [0, 1, 1], Edit: [0, 2, 2], Level: [-60, 6, -5], Launchpad: [0, 1, 0], Groups: [0, 9, 0] };   // Groups: index in GROUPS of the model
 const BARS = [1, 2, 4, 8, 16, 32, 64];

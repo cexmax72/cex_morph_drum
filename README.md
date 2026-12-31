@@ -26,6 +26,7 @@ Otto voci senza campioni e due pattern, **A** e **B**, fino a 64 passi. Arancion
 
 ## A destra
 - **Evolution:** Bars (battute per andare da A a B), Mutate, Slack, Gate, Room, Width. **Hold / Run / Back** muovono Morph; **A <> B** lo fa andare avanti e indietro. **Smooth / Cycle:** cambia a ogni passo o solo a inizio ciclo.
+- **Meter:** metro additivo, un clic per passare al seguente (3+2+2, 2+2+3, 3+2, 2+3, 3+3+2, 3+2+3, 4+3, 4+4+3, 3+3+3+2, off). Mette gli accenti all'inizio di ogni gruppo; se il ciclo ha un'altra lunghezza gli accenti si spostano.
 - **Burst:** tieni premuta una voce per una raffica.
 - **Snapshots:** Store e poi un numero per salvare. Tengono suoni, mute e controlli, non i pattern.
 

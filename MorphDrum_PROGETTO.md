@@ -22,3 +22,7 @@
 - `opendialog JSON` mostra solo le patch di Max: si usa `opendialog` senza tipo.
 - I valori dei passi si salvano a 7 bit: riaprendo un file possono cambiare di 0,008 al massimo.
 - Max ignora i clic inviati in sottofondo con PostMessage: servono quelli veri.
+
+## Metro additivo
+
+Metro additivo **Groups** (v2, 30/12/2026): `ga gb gc gd` nel sequencer, tabella `GROUPS` nel modello. La posizione è il passo assoluto modulo la somma dei gruppi: primo gruppo ×1,25, altri inizi ×1,05, dentro il gruppo ×0,55, con il limite a 1. Con un ciclo di lunghezza diversa gli accenti si spostano. Off = identico alla v1 (simulazione, 1008 colpi). L'idea viene da Hewitt, cap. 7. Tasto accanto a Evolution; si salva nei file, non negli snapshot. I file vecchi si aprono con il metro spento. Provato in Max e dall'utente (31/12/2026).

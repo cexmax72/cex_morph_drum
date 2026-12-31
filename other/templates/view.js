@@ -24,8 +24,8 @@ const LANES = ["Vel", "Pitch", "Decay", "FM", "Noise", "Cut", "Gate", "Rat", "Pr
 const RANGE = [[0, 1], [-24, 24], [-1, 1], [-1, 1], [-1, 1], [-1, 1], [-1, 1], [1, 8], [0, 1]];
 const RATES = ["1/8", "1/8T", "1/16", "1/16T", "1/32"], SPEEDS = ["1/16-1/64", "1/8-1/32", "1/16-1/32", "1/16T-1/64T", "1/64-1/16"], EVO = ["Bars", "Mutate", "Slack", "Gate", "Room", "Width"];
 // which controls each part shows
-const SHOWS = { top: ["Steps", "Rate", "Seed", "Level", "Launchpad"], hero: ["Edit", "Morph", "Mutate", "Steps", "Seed", "Motion"], morph: ["Morph", "Motion"], lane: ["Edit", "Morph", "Mutate", "Steps", "Seed"],
-	side: ["Bars", "Mutate", "Slack", "Gate", "Room", "Width", "Motion", "Ping", "When", "Burst", "Accel"], voice: [] };
+const SHOWS = { top: ["Steps", "Rate", "Seed", "Level", "Launchpad"], hero: ["Edit", "Morph", "Mutate", "Steps", "Seed", "Motion", "Groups"], morph: ["Morph", "Motion"], lane: ["Edit", "Morph", "Mutate", "Steps", "Seed", "Groups"],
+	side: ["Bars", "Mutate", "Slack", "Gate", "Room", "Width", "Motion", "Ping", "When", "Burst", "Accel", "Groups"], voice: [] };
 
 let part = "", ox = 0, oy = 0, bd = null, bs = null, D = null, st = new Array(16).fill(0), sel = 0, lane = 0, last = "", note = "", hover = null, act = null;
 let mute = new Array(NT).fill(0), burst = new Array(NT).fill(0), snaps = new Array(16).fill(0), cur = -1, arm = 0, S = SND0[0].slice();
@@ -140,7 +140,7 @@ function step(t, i, q) {                               // what is shown: the edi
 	const b = C.Edit * HALF + (t * NS + i) * NF;
 	return D[b] > 0.5 ? { src: C.Edit, v: [D[b + 1], D[b + 2], D[b + 3], D[b + 4], D[b + 5], D[b + 6], D[b + 7], D[b + 8], D[b + 9]] } : null;
 }
-function place() { return { mu: morphNow(), mut: C.Mutate / 100, seed: C.Seed }; }
+function place() { return { mu: morphNow(), mut: C.Mutate / 100, seed: C.Seed, len: C.Steps, grp: C.Groups }; }
 
 function paint() {
 	if (!part) return;
@@ -260,6 +260,7 @@ const PARTS = {
 		const X = 988;
 		text("Evolution", X, 74, 15, CB, 0, true);
 		button(X + 206, 58, 68, 22, C.When ? "Cycle" : "Smooth", C.When, () => send("control", "When", C.When ? 0 : 1), CB);
+		button(X + 104, 58, 98, 22, C.Groups ? GROUPS[C.Groups].join("+") : "Meter off", C.Groups > 0, () => send("control", "Groups", (C.Groups + 1) % GROUPS.length));   // additive meter
 		EVO.forEach((s, i) => knob(X + 44 + (i % 3) * 92, 124 + (i / 3 | 0) * 88, 20, [s, CTL[s][0], CTL[s][1], 1, s === "Bars" ? "bars" : "%"], C[s], CTL[s][2], s === "Mutate" ? CM : CB, v => send("control", s, v)));
 		["Hold", "Run", "Back"].forEach((s, i) => button(X + i * 69.5, 258, 65.5, 30, s, C.Motion === i, () => send("control", "Motion", i)));
 		button(X + 208.5, 258, 65.5, 30, "A <> B", C.Ping, () => send("control", "Ping", C.Ping ? 0 : 1), CB);
