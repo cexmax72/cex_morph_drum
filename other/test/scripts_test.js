@@ -48,6 +48,21 @@ const h = l.out.filter(o => o[1] === 'hold'); ok(h.length && h.filter(o => o[3])
 l.run('layoutNow=1'); l.out.length = 0; [0x90, 33, 100].forEach(b => l.run(`msg_int(${b})`)); l.c.inlet = 0; l.msg('burst', 2, 1); l.c.inlet = 1; [0xb0, 89, 127].forEach(b => l.run(`msg_int(${b})`));
 ok(l.out.filter(o => o[1] === 'hold').map(o => o.slice(2).join(':')).join(' ') === '2:1 2:0', 'Launchpad: a burst held while the layout changes is released');
 
+{const q=load('md_launchpad.js');q.msg('bufs','d','p','s');q.msg('init');q.msg('ctl','Launchpad',1);q.c.inlet=1;
+ const steps=()=>q.out.filter(o=>o.includes('Steps')).map(o=>o[o.length-1]);let er=0;
+ for(let i=0;i<64;i++){q.out.length=0;[0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));{const k=(8-(i>>3))*10+i%8+1;[0x90,k,100,0x90,k,0].forEach(b=>q.run(`msg_int(${b})`));}[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));if(steps().join()!==String(i+1)||q.out.filter(o=>o[0]!==0||!o.includes('Steps')).length||q.run('ruler')||q.run('page'))er++}
+ ok(!er,'Length: 64 pads = 1 to 64 steps, nothing else sent');
+ er=0;for(const n of[1,28,48,64]){q.run('C.Steps='+n);[0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));const p=q.run('colours()[0]');[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));if(p.filter(c=>c===21).length!==n-1||p.indexOf(3)!==n-1||p.filter(c=>c).length!==n)er++}ok(!er,'Length: lights');
+ q.run('page=0;C.Steps=64');[0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));const a=q.run('page');[0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));const b=q.run('page');q.run('C.Steps=48');[0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));const c=q.run('page');q.run('C.Steps=64');[0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));q.run('since-=1000');[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));ok(a===1&&b===0&&c===0&&q.run('page')===0,'Length: a short press still changes the page, a long one does not');
+ [0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));q.run('row=2');q.out.length=0;q.run('press(3,6,true);press(3,6,false)');ok(steps().join()==='52'&&!q.out.some(o=>o[1]==='hold'&&o[3]===1),'Length: no burst from row 7');[0xb0,69,0].forEach(b=>q.run(`msg_int(${b})`));
+ [0xb0,69,127].forEach(b=>q.run(`msg_int(${b})`));[0xb0,89,127].forEach(b=>q.run(`msg_int(${b})`));ok(q.run('ruler')===0,'Length: ends when the layout changes')}
+
+{ const q = load('md_launchpad.js'); q.msg('bufs', 'd', 'p', 's'); q.msg('init'); q.msg('ctl', 'Launchpad', 1); q.c.inlet = 1;
+ const cc = (n, v) => [0xb0, n, v].forEach(b => q.run(`msg_int(${b})`)), sent = () => q.out.filter(o => o[1] === 'control').map(o => o.slice(2).join(' ')).join(', ');
+ q.run('C.Steps=48'); q.out.length = 0; cc(96, 127); cc(96, 0); cc(95, 127); cc(95, 0); cc(95, 127); cc(95, 0); ok(sent() === 'Steps 49, Steps 48, Steps 47', 'Steps - and +', sent());
+ q.run('C.Steps=64'); cc(96, 127); cc(96, 0); const a = q.run('C.Steps'); q.run('C.Steps=1'); cc(95, 127); cc(95, 0); ok(a === 64 && q.run('C.Steps') === 1, 'Steps - and +: stop at 1 and 64');
+ for (const lay of [0, 1]) { q.run('layoutNow=' + lay + ';C.Steps=20'); cc(96, 127); cc(96, 0); const p = q.run('colours()[0]'); q.out.length = 0; [0x90, 88, 100, 0x90, 88, 0].forEach(b => q.run(`msg_int(${b})`)); const s = sent(); q.run('show=0'); const r = q.run('colours()[0]'); ok(p.indexOf(3) === 20 && p.filter(c => c).length === 21 && s === 'Steps 8' && r.join() !== p.join(), 'Steps - and +: the grid shows the length, layout ' + 'AB'[lay]); } }
+
 let nz = 0;
 for (const part of ['top', 'hero', 'morph', 'lane', 'voice', 'side']) {
 	const v = load('md_view.js'), er = [];

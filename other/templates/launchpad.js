@@ -1,7 +1,7 @@
 // md_launchpad.js - MorphDrum for Max: Launchpad Mini MK3 in Programmer mode, straight through MIDI (object [v8]).
-// Its second USB port is used (MIDIIN2 / MIDIOUT2 on Windows). Top row: 1 Play | 3 BPM - | 4 BPM +
+// Its second USB port is used (MIDIIN2 / MIDIOUT2 on Windows). Top row: 1 Play | 3 BPM - | 4 BPM + | 5 Steps - | 6 Steps + (held = goes on)
 // Layout A, from the top: rows 1-6 steps of the voice (48 per page) | 7 voices (or mutes, or bursts) | 8 Morph in 8 places
-//   right: 1 layout | 2 A / B / Live | 3 page | 4 row 7 mutes | 5 row 7 bursts | 6 new seed | 7 Run / Hold | 8 Clear
+//   right: 1 layout | 2 A / B / Live | 3 Length (yellow): held = length, short press = page | 4 row 7 mutes | 5 row 7 bursts | 6 new seed | 7 Run / Hold | 8 Clear
 // Layout B: rows 1-2 Morph in 16 places | 3 Mutate | 4 Slack | 5 mutes | 6 bursts (hold) | 7-8 snapshots
 //   right: 1 layout | 2 Hold | 3 Back | 4 Bars | 5 Accel | 6 new seed | 7 Run | 8 Save
 // Inlets: 0 messages of the engine | 1 bytes from [midiin]. Outlets: 0 engine | 1 bytes to [midiout]
@@ -13,10 +13,10 @@ outlets = 2;
 // <MODEL>
 // </MODEL>
 
-const OFF = 0, DIM = 1, WHITE = 3, RED = 5, DRED = 7, AMBER = 9, DAMBER = 11, GREEN = 21, BLUE = 45, DBLUE = 47, SRC = [49, 21, 57];
+const OFF = 0, DIM = 1, WHITE = 3, RED = 5, DRED = 7, AMBER = 9, DAMBER = 11, YELLOW = 13, GREEN = 21, BLUE = 45, DBLUE = 47, SRC = [49, 21, 57];
 const HDR = [0xF0, 0x00, 0x20, 0x29, 0x02, 0x0D];
 let tempo = 120, playing = 0, status = 0, data = [];
-let ready = 0, enabled = 0, page = 0, sel = 0, layoutNow = 0, row = 0, arm = 0, cur = -1, D = null, stale = true;
+let ready = 0, enabled = 0, page = 0, ruler = 0, since = 0, show = 0, dir = 0, sel = 0, layoutNow = 0, row = 0, arm = 0, cur = -1, D = null, stale = true;
 let mute = new Array(NT).fill(0), burst = new Array(NT).fill(0), snaps = new Array(16).fill(0);
 const C = { Morph: 0, Mutate: 0, Slack: 0, Bars: 4, Steps: 48, Seed: 1, Edit: 2, Motion: 0, Accel: 1, Groups: 0 };
 let on = 0, bd = null, bs = null, leds = {};
@@ -48,13 +48,14 @@ function update() {
 function release() {                                   // lights off, back to its own mode
 	timer.cancel();
 	if (!on) return;
+	ruler = show = 0; again.cancel();
 	letgo();
 	const b = HDR.concat([3]);
 	for (let y = 1; y <= 9; y++) for (let x = 1; x <= 9; x++) b.push(0, y * 10 + x, 0);
 	outlet(1, b.concat([0xF7])); outlet(1, HDR.concat([0x0E, 0, 0xF7]));
 	on = 0; status = 0;
 }
-function notifydeleted() { timer.cancel(); }
+function notifydeleted() { timer.cancel(); again.cancel(); }
 const timer = new Task(() => draw());
 timer.interval = 50;
 
@@ -67,14 +68,17 @@ function msg_int(b) {
 	const [n, v] = data, y = 8 - Math.floor(n / 10), x = n % 10 - 1, k = status & 0xF0;
 	data = [];
 	if ((k === 0x90 || k === 0x80) && x >= 0 && x < 8 && y >= 0 && y < 8) press(x, y, k === 0x90 && v > 0);
-	else if (k === 0xB0 && v > 0) {
+	else if (k === 0xB0 && !v) { if (n === 69) unrule(); else if (n === 95 || n === 96) again.cancel(); }
+	else if (k === 0xB0) {
 		if (x === 8 && y >= 0) side(y);
 		else if (n === 91) outlet(0, "play"); else if (n === 93 || n === 94) outlet(0, "bpm", tempo + (n === 94 ? 1 : -1));
+		else if (n === 95 || n === 96) { dir = n === 96 ? 1 : -1; again.cancel(); nudge(); again.schedule(400); }
 	}
 }
 function press(x, y, on) {
-	if (y === (layoutNow ? 5 : 6) && (layoutNow || row === 2)) { outlet(0, "hold", x, on ? 1 : 0); return; }
+	if (y === (layoutNow ? 5 : 6) && (layoutNow || row === 2) && !(ruling() && on)) { outlet(0, "hold", x, on ? 1 : 0); return; }
 	if (!on) return;
+	if (ruling()) { if (ruler) ruler = 2; else show = Date.now() + 1000; control("Steps", y * 8 + x + 1); return; }      // the pad is the last step
 	if (!layoutNow) {
 		if (y < 6) { const i = page * 48 + y * 8 + x; if (i < C.Steps) outlet(0, "toggle", sel, i); }
 		else if (y === 6) outlet(0, row === 1 ? "setmute" : "select", x);
@@ -85,12 +89,22 @@ function press(x, y, on) {
 	else if (y === 4) outlet(0, "setmute", x);
 	else if (y > 5) outlet(0, "snap", (y - 6) * 8 + x);
 }
+// Steps - and Steps + in the top row: one step at once, then on while held. For a second the grid shows the length,
+// and there a pad chooses it as with Length held
+const again = new Task(() => { nudge(); again.schedule(90); });
+function nudge() { show = Date.now() + 1000; C.Steps = Math.max(1, Math.min(64, C.Steps + dir)); control("Steps", C.Steps); }
+function ruling() { return ruler > 0 || Date.now() < show; }
+// Length released: a short press with no pad chosen changes the page
+function unrule() {
+	if (ruler === 1 && Date.now() - since < 350) page = !page && C.Steps > 48 ? 1 : 0;
+	ruler = 0;
+}
 function side(i) {
-	if (i === 0) { letgo(); layoutNow = layoutNow ? 0 : 1; }
+	if (i === 0) { letgo(); layoutNow = layoutNow ? 0 : 1; ruler = 0; }
 	else if (i === 5) outlet(0, "newseed");
 	else if (!layoutNow) {
 		if (i === 1) control("Edit", (C.Edit + 1) % 3);
-		else if (i === 2) page = !page && C.Steps > 48 ? 1 : 0;
+		else if (i === 2) { ruler = 1; since = Date.now(); }
 		else if (i === 3 || i === 4) { letgo(); row = row === i - 2 ? 0 : i - 2; }
 		else if (i === 6) control("Motion", C.Motion ? 0 : 1);
 		else outlet(0, "clearvoice");
@@ -105,11 +119,13 @@ function colours() {                                   // [64 pads, 8 buttons on
 	const st = [].concat(bs.peek(1, 0, 8)), run = st[3] > 0.5, m = run ? st[2] : C.Morph / 100, p = [], s = [];
 	if (stale || !D) { D = Float32Array.from([].concat(bd.peek(1, 0, 2 * HALF))); stale = false; }
 	if (page && C.Steps <= 48) page = 0;
+	const last = C.Steps - 1, len = ruling();
 	const way = (i, n) => (i === Math.round(m * (n - 1)) ? WHITE : i < m * (n - 1) ? GREEN : i === n - 1 ? DIM : OFF);
 	const bar = (x, v, c) => (x <= v / 100 * 7 + 0.01 && (x || v > 0) ? c : x ? OFF : DIM);
 	for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
 		let c = OFF;
-		if (!layoutNow) {
+		if (len) c = y * 8 + x < last ? GREEN : y * 8 + x === last ? WHITE : OFF;
+		else if (!layoutNow) {
 			if (y < 6) {
 				const i = page * 48 + y * 8 + x;
 				if (i < C.Steps) {
@@ -127,7 +143,7 @@ function colours() {                                   // [64 pads, 8 buttons on
 		else { const i = (y - 6) * 8 + x; c = i === cur ? WHITE : snaps[i] ? BLUE : arm ? DAMBER : DIM; }
 		p.push(c);
 	}
-	if (!layoutNow) s.push(BLUE, [49, 21, WHITE][C.Edit], C.Steps > 48 ? (page ? AMBER : BLUE) : OFF, row === 1 ? AMBER : BLUE, row === 2 ? AMBER : BLUE, 57, C.Motion ? GREEN : DIM, DRED);
+	if (!layoutNow) s.push(BLUE, [49, 21, WHITE][C.Edit], ruler ? WHITE : page ? BLUE : YELLOW, row === 1 ? AMBER : BLUE, row === 2 ? AMBER : BLUE, 57, C.Motion ? GREEN : DIM, DRED);
 	else s.push(AMBER, C.Motion === 0 ? WHITE : DIM, C.Motion === 2 ? 49 : DIM, DBLUE, C.Accel ? AMBER : DIM, 57, C.Motion === 1 ? GREEN : DIM, arm ? RED : DIM);
 	return [p, s];
 }
@@ -137,6 +153,6 @@ function draw() {                                      // only the lights that c
 	const led = (k, c) => { if (leds[k] !== c) { leds[k] = c; b.push(0, k, c); } };
 	p.forEach((c, i) => led((8 - (i >> 3)) * 10 + i % 8 + 1, c));
 	s.forEach((c, i) => led((8 - i) * 10 + 9, c));
-	led(91, playing ? GREEN : DIM); led(93, DIM); led(94, DIM);
+	led(91, playing ? GREEN : DIM); led(93, DIM); led(94, DIM); led(95, YELLOW); led(96, YELLOW);
 	if (b.length > n) outlet(1, b.concat([0xF7]));
 }

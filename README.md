@@ -36,9 +36,11 @@ La patch si riapre come l'hai lasciata: lo stato è in `MorphDrum_last.json`, ac
 
 Premi il tasto **Launchpad** in alto nella finestra: la patch usa la seconda porta USB del controller (MIDIIN2 / MIDIOUT2). Il primo tasto a destra passa da un layout all'altro. Spegnendo il tasto Launchpad il controller torna al suo modo normale.
 
-![Mappa del Launchpad: layout A e B](docs/img/launchpad.svg)
+![Mappa del Launchpad: layout A, layout B e numero di step](docs/img/launchpad.svg)
 
-**Tasti in alto, uguali nei due layout:** 1 **Play** · 3 **BPM -** · 4 **BPM +**. Gli altri non fanno niente.
+**Tasti in alto, uguali nei due layout:** 1 **Play** · 3 **BPM -** · 4 **BPM +** · 5 **Steps -** · 6 **Steps +** (gialli). Gli altri non fanno niente.
+
+**Per cambiare il numero di step** premi **Steps -** o **Steps +**, subito a destra dei BPM: uno step per volta, di continuo se tieni premuto. Per un secondo la griglia mostra la lunghezza in verde, con l'ultimo step bianco; in quel momento puoi anche premere direttamente il pad dell'ultimo step.
 
 ### Layout A: passi
 
@@ -52,12 +54,14 @@ Premi il tasto **Launchpad** in alto nella finestra: la patch usa la seconda por
 |---|---|
 | 1 | passa al layout B |
 | 2 | **A / B / Live**: quale pattern vedi e scrivi (viola = A, verde = B, bianco = Live) |
-| 3 | altra pagina, solo se i passi sono più di 48 |
+| 3 | **Length** (giallo; bianco mentre lo tieni). Tenuto: la griglia sceglie il numero di step. Tocco breve: altra pagina, solo se gli step sono più di 48 (blu = seconda pagina) |
 | 4 | la riga 7 mette in **mute** le voci; premuto di nuovo, torna a sceglierle |
 | 5 | la riga 7 suona i **Burst**, finché tieni premuto; premuto di nuovo, torna a scegliere le voci |
 | 6 | **Seed** nuovo |
 | 7 | **Run** / **Hold** |
 | 8 | **Clear**: svuota la voce scelta nel pattern A o B. In Live non fa niente |
+
+**Numero di step, altro modo.** Tieni premuto **Length**, il tasto rotondo giallo nella colonna a destra (il terzo dall'alto, accanto alla riga degli step 17–24; non è uno di quelli in alto): i 64 pad diventano il righello della lunghezza, e quello che premi è l'ultimo step (bianco). Vale per tutte le voci. Se accorci, gli step oltre la fine restano in memoria e tornano quando allunghi.
 
 ### Layout B: esecuzione
 
