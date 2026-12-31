@@ -61,6 +61,7 @@ ok(l.out.filter(o => o[1] === 'hold').map(o => o.slice(2).join(':')).join(' ') =
  const cc = (n, v) => [0xb0, n, v].forEach(b => q.run(`msg_int(${b})`)), sent = () => q.out.filter(o => o[1] === 'control').map(o => o.slice(2).join(' ')).join(', ');
  q.run('C.Steps=48'); q.out.length = 0; cc(96, 127); cc(96, 0); cc(95, 127); cc(95, 0); cc(95, 127); cc(95, 0); ok(sent() === 'Steps 49, Steps 48, Steps 47', 'Steps - and +', sent());
  q.run('C.Steps=64'); cc(96, 127); cc(96, 0); const a = q.run('C.Steps'); q.run('C.Steps=1'); cc(95, 127); cc(95, 0); ok(a === 64 && q.run('C.Steps') === 1, 'Steps - and +: stop at 1 and 64');
+ q.run('layoutNow=0;C.Steps=48'); cc(96, 127); q.out.length = 0; [0x90, 65, 100, 0x90, 65, 0].forEach(b => q.run(`msg_int(${b})`)); q.run('show=0'); const still = q.run('ruling()'); cc(96, 0); ok(sent() === 'Steps 21' && still && !q.run('ruling()'), 'Steps + held and a pad: the pad stops the count', sent() + ' ' + still);
  for (const lay of [0, 1]) { q.run('layoutNow=' + lay + ';C.Steps=20'); cc(96, 127); cc(96, 0); const p = q.run('colours()[0]'); q.out.length = 0; [0x90, 88, 100, 0x90, 88, 0].forEach(b => q.run(`msg_int(${b})`)); const s = sent(); q.run('show=0'); const r = q.run('colours()[0]'); ok(p.indexOf(3) === 20 && p.filter(c => c).length === 21 && s === 'Steps 8' && r.join() !== p.join(), 'Steps - and +: the grid shows the length, layout ' + 'AB'[lay]); } }
 
 let nz = 0;

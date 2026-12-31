@@ -40,7 +40,7 @@ Premi il tasto **Launchpad** in alto nella finestra: la patch usa la seconda por
 
 **Tasti in alto, uguali nei due layout:** 1 **Play** · 3 **BPM -** · 4 **BPM +** · 5 **Steps -** · 6 **Steps +** (gialli). Gli altri non fanno niente.
 
-**Per cambiare il numero di step** premi **Steps -** o **Steps +**, subito a destra dei BPM: uno step per volta, di continuo se tieni premuto. Per un secondo la griglia mostra la lunghezza in verde, con l'ultimo step bianco; in quel momento puoi anche premere direttamente il pad dell'ultimo step.
+**Per cambiare il numero di step** premi **Steps -** o **Steps +**, subito a destra dei BPM: uno step per volta, di continuo se tieni premuto. Per un secondo la griglia mostra la lunghezza in verde, con l'ultimo step bianco; in quel momento, o finché tieni premuto uno dei due tasti gialli, puoi anche premere direttamente il pad dell'ultimo step.
 
 ### Layout A: passi
 
